@@ -1,0 +1,42 @@
+services:
+  db:
+    image: postgres:16
+    container_name: miniifttt-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-miniifttt}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: ${POSTGRES_DB:-miniifttt}
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+
+  mqtt:
+    image: eclipse-mosquitto:2
+    container_name: miniifttt-mqtt
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./backend/mosquitto/config:/mosquitto/config:ro
+
+  backend:
+    build: ./backend
+    container_name: miniifttt-backend
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-miniifttt}:${POSTGRES_PASSWORD:-change-me}@db:5432/${POSTGRES_DB:-miniifttt}
+      CORS_ORIGINS: http://localhost:5173
+      MQTT_BROKER_HOST: mqtt
+      MQTT_BROKER_PORT: 1883
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+      - mqtt
+    volumes:
+      - ./backend:/app
+
+volumes:
+  db_data:
